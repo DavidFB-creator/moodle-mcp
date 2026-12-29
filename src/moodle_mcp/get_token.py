@@ -22,8 +22,12 @@ By default the token is written to ./.env (chmod 600) and only a masked
 preview is shown. Pass --stdout to print the full token instead (for use
 in pipes/redirects); never let it land in scrollback.
 
+Any link inside the site works as the address: the helper finds the Moodle
+it belongs to. With --find it only describes that site and exits.
+
 Usage:
   mcp-moodle-token https://moodle.example.org
+  mcp-moodle-token https://moodle.example.org/course/view.php?id=3 --find
   mcp-moodle-token https://moodle.example.org --method web
   mcp-moodle-token https://moodle.example.org --method local --user jdoe
   mcp-moodle-token https://moodle.example.org --method manual-mobile
@@ -37,6 +41,7 @@ import argparse
 import base64
 import getpass
 import hashlib
+import html
 import io
 import os
 import re
@@ -44,13 +49,83 @@ import secrets
 import shutil
 import sys
 import webbrowser
+from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import httpx
 
 from .server import is_insecure_url
 
 _MOODLEMOBILE_RE = re.compile(r"moodlemobile://token=([A-Za-z0-9+/=]+)")
+
+
+@dataclass
+class Site:
+    """What a Moodle says about itself before anyone signs in."""
+
+    name: str
+    url: str
+    mobile_access: bool
+    browser_login: bool
+
+
+def _candidate_bases(link: str) -> list[str]:
+    """Addresses a link's Moodle could have, from the deepest folder to the root."""
+    parts = urlsplit(link)
+    folders = [folder for folder in parts.path.split("/") if folder]
+    if folders and "." in folders[-1]:
+        folders.pop()
+    root = f"{parts.scheme}://{parts.netloc}"
+    return [
+        "/".join([root, *folders[:depth]]) for depth in range(len(folders), -1, -1)
+    ]
+
+
+def _public_config(client: httpx.Client, base: str) -> dict | None:
+    """The settings Moodle publishes for its mobile app, or None if not a Moodle."""
+    call = {"index": 0, "methodname": "tool_mobile_get_public_config", "args": {}}
+    try:
+        r = client.post(f"{base}/lib/ajax/service-nologin.php", json=[call])
+        config = r.json()[0]["data"]
+        return config if config["wwwroot"] else None
+    except (httpx.HTTPError, ValueError, LookupError, TypeError):
+        return None
+
+
+def find_site(link: str, client: httpx.Client | None = None) -> Site | None:
+    """Find the Moodle that a link belongs to, without signing in."""
+    if "://" not in link:
+        link = f"https://{link}"
+    with client or httpx.Client(timeout=15.0) as http:
+        candidates = _candidate_bases(link)
+        config = next(filter(None, (_public_config(http, c) for c in candidates)), None)
+        if config is None:
+            # The site may have moved: try wherever the link leads now.
+            try:
+                final = str(http.get(link, follow_redirects=True).url)
+            except (httpx.HTTPError, httpx.InvalidURL):
+                return None
+            moved = [c for c in _candidate_bases(final) if c not in candidates]
+            config = next(filter(None, (_public_config(http, c) for c in moved)), None)
+    if config is None:
+        return None
+    return Site(
+        name=html.unescape(str(config.get("sitename") or "Moodle")),
+        url=config["wwwroot"].rstrip("/"),
+        mobile_access=bool(config.get("enablemobilewebservice")),
+        # 2 and 3 are Moodle's "via browser" login types. With type 1 the
+        # browser flow only works if the site offers an external provider.
+        browser_login=config.get("typeoflogin") in (2, 3)
+        or bool(config.get("identityproviders")),
+    )
+
+
+def _print_site(site: Site) -> None:
+    print(f"Name: {site.name}")
+    print(f"Address: {site.url}")
+    print(f"Mobile app access: {'on' if site.mobile_access else 'off'}")
+    print(f"Sign-in: {'browser' if site.browser_login else 'username and password'}")
 
 
 def _decode_payload(b64: str) -> tuple[str | None, str | None]:
@@ -373,13 +448,21 @@ def main() -> int:
         description="Fetch a Moodle Web Services token.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    p.add_argument("moodle_url", help="e.g. https://moodle.example.org")
+    p.add_argument(
+        "moodle_url", help="Your Moodle, or any link in it: https://moodle.example.org"
+    )
+    p.add_argument(
+        "--find",
+        action="store_true",
+        help="Only show which Moodle the link belongs to and how to sign in.",
+    )
     p.add_argument(
         "--method",
         choices=["auto", "local", "web", "mobile", "manual-mobile"],
         default="auto",
         help=(
-            "auto: 'local' (if --user given) → 'mobile' (Playwright Chromium). "
+            "auto: 'local' if --user is given or the site has no browser "
+            "sign-in, else 'mobile' (Playwright Chromium). "
             "'mobile' is the cross-SSO default."
         ),
     )
@@ -397,7 +480,25 @@ def main() -> int:
     )
     args = p.parse_args()
 
-    base = args.moodle_url.rstrip("/")
+    site = find_site(args.moodle_url)
+    if args.find:
+        if site is None:
+            print("No Moodle found at that address.", file=sys.stderr)
+            return 1
+        _print_site(site)
+        return 0
+
+    base = site.url if site else args.moodle_url.rstrip("/")
+    if site is None:
+        print("WARNING: that address doesn't look like a Moodle.", file=sys.stderr)
+    else:
+        print(f"{site.name} ({site.url})", file=sys.stderr)
+        if not site.mobile_access:
+            print(
+                "WARNING: this site has mobile app access turned off, so it will "
+                "probably refuse to give a token.",
+                file=sys.stderr,
+            )
     if is_insecure_url(base):
         print(
             "WARNING: the URL is not https, your login and token travel unencrypted.",
@@ -405,7 +506,10 @@ def main() -> int:
         )
 
     if args.method == "auto":
-        methods = (["local"] if args.user else []) + ["mobile"]
+        browser_login = site is None or site.browser_login
+        methods = ["local"] if args.user or not browser_login else []
+        if browser_login:
+            methods.append("mobile")
     else:
         methods = [args.method]
 

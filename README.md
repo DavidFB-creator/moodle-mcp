@@ -21,7 +21,9 @@ Open your coding agent in that folder and tell it:
 
 > Set up this repository for me.
 
-It reads [AGENTS.md](AGENTS.md), installs everything, opens a browser for you to sign in, tests the connection and registers the server. All it needs from you is your Moodle's address and that sign-in. It never asks for your password.
+It installs everything and asks which campus you want to connect. If it can't find yours, it asks for a link. Then you sign in, and it tests the connection and adds the server to your apps. It never asks for your password in the chat.
+
+The steps it follows are in [AGENTS.md](AGENTS.md).
 
 ## Set it up yourself
 
@@ -45,7 +47,7 @@ python3 -m venv .venv
 .venv/bin/mcp-moodle --env-file .env --check
 ```
 
-The third command opens a browser. Sign in as usual, single sign-on included, and the token is saved to `.env`. The last one should answer `OK: connected to …`.
+Use the address of your own Moodle, or any link in it. The third command opens a browser: sign in as usual, single sign-on included, and the token is saved to `.env`. If your site has no browser sign-in, it asks for your username and password in the terminal. The last one should answer `OK: connected to …`.
 
 Then [add it to your client](docs/clients.md).
 
@@ -93,7 +95,7 @@ More in [SECURITY.md](SECURITY.md).
 | --- | --- |
 | `invalidtoken` | The token expired. Run `mcp-moodle-token` again |
 | `accessexception`, or no token after signing in | Your site may have mobile app access turned off. Only its administrators can enable it |
-| `non-JSON response` | Check the address: it is the part before `/login` or `/my` |
+| `non-JSON response` | The address may be wrong. Check it with `mcp-moodle-token <link> --find` |
 | The browser doesn't open | Add `--method manual-mobile` and paste the final link by hand |
 
 ## Contributing

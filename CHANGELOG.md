@@ -8,6 +8,7 @@ First public version of this repository.
 
 - Guided setup by a coding agent, in `AGENTS.md`.
 - `mcp-moodle --check` tests the connection without starting the server.
+- `mcp-moodle-token` accepts any link inside your Moodle and picks the right way to sign in. With `--find`, it only describes the site.
 
 **Security**
 
