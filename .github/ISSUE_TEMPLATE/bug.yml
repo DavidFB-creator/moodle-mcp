@@ -1,0 +1,26 @@
+name: Bug report
+description: Something doesn't work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "**Never paste your token or your `.env`.** Remove names and course details too."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and the error you got.
+    validations:
+      required: true
+  - type: input
+    id: moodle
+    attributes:
+      label: Moodle version
+      description: "`mcp-moodle --env-file .env --check` prints it."
+  - type: input
+    id: setup
+    attributes:
+      label: System and client
+      placeholder: Windows 11, Claude Code
+    validations:
+      required: true

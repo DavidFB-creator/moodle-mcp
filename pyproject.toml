@@ -1,0 +1,46 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mcp-moodle"
+version = "0.3.0"
+description = "MCP server exposing Moodle Web Services to AI assistants (Claude, Cursor, etc.)"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [{ name = "Arthur Lefebvre" }, { name = "DavidFB-creator" }]
+keywords = ["mcp", "moodle", "claude", "ai", "llm"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Education",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Education",
+]
+dependencies = [
+  "mcp>=2.3,<3",
+  "httpx>=0.27",
+  "python-dotenv>=1.0",
+]
+
+[project.optional-dependencies]
+token = ["playwright>=1.40"]
+
+[project.scripts]
+mcp-moodle = "moodle_mcp.server:main"
+mcp-moodle-token = "moodle_mcp.get_token:main"
+
+[project.urls]
+Homepage = "https://github.com/DavidFB-creator/moodle-mcp"
+Repository = "https://github.com/DavidFB-creator/moodle-mcp"
+Issues = "https://github.com/DavidFB-creator/moodle-mcp/issues"
+Upstream = "https://github.com/Snaw80/moodle-mcp"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/moodle_mcp"]
