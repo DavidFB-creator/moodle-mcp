@@ -4,7 +4,14 @@ This repository is an MCP server that gives an AI assistant access to the user's
 
 ## Setting it up for the user
 
-When the user asks you to set up, install or configure this repository, interview them briefly and do everything else yourself. Speak their language and use short, plain sentences: many are students, not developers.
+When the user asks you to set up, install or configure this repository, interview them briefly and do everything else yourself. This has to work for anyone, including people who have never opened a terminal.
+
+**How to talk to them**
+
+- Use their language and short, plain sentences. Say what is happening, not how: "I'm installing it", not "I'm creating a virtual environment".
+- Avoid words like MCP, token, repository, terminal or path. If you need one, explain it in a few words.
+- Never leave them a technical step you could do yourself. When only they can do something, say exactly where to click and what they will see.
+- Don't show raw errors. Say what went wrong and what you are going to try.
 
 **Rules**
 
@@ -15,7 +22,15 @@ When the user asks you to set up, install or configure this repository, intervie
 
 Paths below are for macOS and Linux. On Windows, use `.venv\Scripts\` instead of `.venv/bin/`, and the launcher is `mcp-moodle.exe`.
 
-### 1. Install
+### 1. Get the code and install it
+
+If you were only given the link, put the code in a folder that will stay, such as `moodle-mcp` in the user's home folder. Don't use a temporary folder: the server runs from there. If the folder already exists, use it.
+
+```
+git clone https://github.com/DavidFB-creator/moodle-mcp.git
+```
+
+Without Git, download and extract https://github.com/DavidFB-creator/moodle-mcp/archive/refs/heads/main.zip. Don't make them install Git for this.
 
 Check that Python is 3.11 or newer (`python3 --version`, or `python --version` on Windows). Then:
 
@@ -63,7 +78,7 @@ What to do depends on the `Sign-in` line from step 2.
 
 It waits up to 5 minutes, so run it in the background or with a timeout of at least 10 minutes. The first run may download a browser of about 150 MB.
 
-**`username and password`**: the helper asks for them with hidden input, so the user has to run it in their own terminal, not you. Give them the full command, with absolute paths for the program and for `.env`:
+**`username and password`**: the helper asks for them with hidden input, so the user has to run it, not you. Explain how to open a terminal on their system, that nothing appears while they type the password, and that this is normal. Give them the full command ready to paste, with absolute paths for the program and for `.env`:
 
 ```
 /path/to/moodle-mcp/.venv/bin/mcp-moodle-token <address> --env-file /path/to/moodle-mcp/.env
@@ -91,7 +106,13 @@ Register it following [docs/clients.md](docs/clients.md). If a server called `mo
 
 ### 7. Finish
 
-Tell the user that it works and how many courses it found. Explain that they need to restart the client or open a new session to see the tools, and suggest a first question, such as "what do I have to hand in this week?".
+Tell the user that it works and how many courses it found. Explain exactly how to restart the app they use or open a new conversation, which they need to do once. Suggest a first question, such as "what do I have to hand in this week?".
+
+## Updating or removing it
+
+**Update**: run `git pull`, or download the ZIP again over the same folder, without touching `.env`. Repeat the install command and the check, and ask them to restart the app.
+
+**Remove**: take the `moodle` server out of each client where it is registered. Then ask before you delete the folder: it holds their `.env`. Tell them they can also reset the access key in Moodle, under Preferences → Security keys.
 
 ## Working on the code
 
